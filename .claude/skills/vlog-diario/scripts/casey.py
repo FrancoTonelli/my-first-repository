@@ -481,6 +481,24 @@ def build(plan, name, final, music=None):
     nT = int(total * sr) + sr
     while len(src) < nT: src = np.concatenate([src, src])
     mus = src[:nT].copy(); env = np.zeros(nT, np.float32)
+    # Cambio de música a mitad del video: un segmento con swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)
+    # hace que desde su inicio entre esa canción (fundido de `fade` s sobre la música base) hasta el inicio del primer
+    # segmento posterior con swap_end=True (fundido de vuelta de 2 s). Útil p. ej. para que un tarareo se funda con la
+    # canción original. La canción se ajusta de tono (shift) sin cambiar el tempo y se normaliza como la base.
+    for n0, (start, d, s) in enumerate(tl):
+        sw = s.get('swap')
+        if not sw: continue
+        end = next((st for st, dd, ss in tl[n0 + 1:] if ss.get('swap_end')), total)
+        r = 2 ** (sw.get('shift', 0) / 12)
+        af = (f"asetrate={int(sr * r)},aresample={sr},atempo={1 / r:.6f}," if sw.get('shift') else '') + \
+             "loudnorm=I=-15:TP=-1.5"
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(sw.get('offset', 0)), '-i', sw['src'], '-af', af,
+                              '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True).stdout
+        tr = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        i0, i1 = int(start * sr), min(nT, int(end * sr)); L = min(i1 - i0, len(tr))
+        fi = max(1, int(sw.get('fade', 3) * sr)); fo = min(int(2 * sr), L)
+        g = np.ones(L, np.float32); g[:min(fi, L)] = np.linspace(0, 1, min(fi, L)); g[L - fo:] *= np.linspace(1, 0, fo)
+        mus[i0:i0 + L] = mus[i0:i0 + L] * (1 - g)[:, None] + tr[:L] * g[:, None]
     for start, d, s in tl:
         k = s['kind'] + ('_vo' if s.get('vo') else '')
         env[int(start * sr):int((start + d) * sr) + 1] = FORCED.get(s.get('music'), LEVEL.get(k, 0.11))

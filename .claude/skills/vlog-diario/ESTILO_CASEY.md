@@ -53,6 +53,10 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   `music_from_track.py CANCION.mp3 SALIDA.wav SEGUNDOS 112`: lo estira apenas al BPM entero, lo pone en fase con el
   pulso y lo repite empalmando cada 4 compases; normalizar a `music_hiphop.wav` y renderizar con `VLOG_BPM=112`.
   Si el celular sube el archivo vacío (`.mp3.download`, 0 bytes), pedirle que espere a que termine de bajar.
+  **Cambio de música a mitad del video** (p. ej. un tarareo que se funde con la canción original): en el segmento
+  donde arranca, `swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)` y `music='up'`; en el segmento donde
+  vuelve la música base, `swap_end=True`. Medir el tono del tarareo (chroma) y ajustar `shift` para que coincida. El
+  tramo previo del clip hablado va con `music='off'` para que el tarareo arranque solo.
   Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
   arpegio, acordes), sin séptimas, sin parciales inarmónicos, sin saturar la mezcla, y el eco es corto para no
