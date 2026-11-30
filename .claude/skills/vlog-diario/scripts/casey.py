@@ -510,7 +510,7 @@ def build(plan, name, final, music=None):
         start = start + sw.get('at', 0.0)
         i0, i1 = int(start * sr), min(nT, int(end * sr)); L = min(i1 - i0, len(tr))
         swaps.append((start, start + L / sr, sw.get('duck')))
-        fi = max(1, int(sw.get('fade', 3) * sr)); fo = min(int(2 * sr), L)
+        fi = max(1, int(sw.get('fade', 3) * sr)); fo = max(1, min(int(sw.get('fade_out', 2.0) * sr), L))
         g = np.ones(L, np.float32); g[:min(fi, L)] = np.linspace(0, 1, min(fi, L)); g[L - fo:] *= np.linspace(1, 0, fo)
         mus[i0:i0 + L] = mus[i0:i0 + L] * (1 - g)[:, None] + tr[:L] * g[:, None]
     for start, d, s in tl:

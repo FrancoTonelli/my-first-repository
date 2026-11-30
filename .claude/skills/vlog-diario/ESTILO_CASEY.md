@@ -61,7 +61,9 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   swap=dict(src=CANCION, offset=<crescendo antes del golpe>, at=t0, fade=1.3, duck=0.35))`: `at` = segundo del
   segmento donde entra, `mute=[(t0, t1, baja, sube)]` = tramos donde la música TAPA la voz (la voz baja en `baja` s
   mientras la canción sube a nivel 'up'; nunca cortar de golpe: así lo pidió), `duck` = volumen de la canción
-  debajo de la charla. Tapar también los tarareos posteriores; dejar oír lo que dice. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
+  debajo de la charla, `fade_out` = fundido de salida (0.4 s = corte; la canción se corta donde termina la escena
+  a la que pertenece: poner `swap_end=True` en el segmento siguiente). Tapar también los tarareos posteriores; dejar
+  oír lo que dice. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
   antes de reexportar. Antes de entregar, comprobar por correlación que la canción está en la mezcla y en qué segundo.
   Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
