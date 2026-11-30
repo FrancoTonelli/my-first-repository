@@ -485,6 +485,9 @@ def build(plan, name, final, music=None):
     # hace que desde su inicio entre esa canción (fundido de `fade` s sobre la música base) hasta el inicio del primer
     # segmento posterior con swap_end=True (fundido de vuelta de 2 s). Útil p. ej. para que un tarareo se funda con la
     # canción original. La canción se ajusta de tono (shift) sin cambiar el tempo y se normaliza como la base.
+    # Opcionales: at=s (entra a esos segundos del segmento, no al inicio) y duck=nivel (volumen de la canción debajo
+    # de las charlas dentro del tramo; en los `mute` de un segmento, donde se calla la voz, suena a nivel 'up').
+    swaps = []
     for n0, (start, d, s) in enumerate(tl):
         sw = s.get('swap')
         if not sw: continue
@@ -495,13 +498,21 @@ def build(plan, name, final, music=None):
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(sw.get('offset', 0)), '-i', sw['src'], '-af', af,
                               '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True).stdout
         tr = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        start = start + sw.get('at', 0.0)
         i0, i1 = int(start * sr), min(nT, int(end * sr)); L = min(i1 - i0, len(tr))
+        swaps.append((start, start + L / sr, sw.get('duck')))
         fi = max(1, int(sw.get('fade', 3) * sr)); fo = min(int(2 * sr), L)
         g = np.ones(L, np.float32); g[:min(fi, L)] = np.linspace(0, 1, min(fi, L)); g[L - fo:] *= np.linspace(1, 0, fo)
         mus[i0:i0 + L] = mus[i0:i0 + L] * (1 - g)[:, None] + tr[:L] * g[:, None]
     for start, d, s in tl:
         k = s['kind'] + ('_vo' if s.get('vo') else '')
         env[int(start * sr):int((start + d) * sr) + 1] = FORCED.get(s.get('music'), LEVEL.get(k, 0.11))
+        for a0, a1, duck in swaps:   # dentro de una canción cambiada: debajo de la charla va a `duck`
+            if duck is None or s['kind'] != 'talk': continue
+            lo, hi = max(start, a0), min(start + d, a1)
+            if hi > lo: env[int(lo * sr):int(hi * sr)] = duck
+        for m0, m1 in s.get('mute', []):   # voz callada: la música toma todo el sonido
+            env[int((start + m0) * sr):int((start + m1) * sr)] = FORCED['up']
     k = int(0.25 * sr); env = np.convolve(env, np.ones(k) / k, mode='same')
     fo = int(3 * sr); end = int(total * sr); env[end - fo:end] *= np.linspace(1, 0, fo); env[end:] = 0
     mus = mus * env[:, None]
@@ -526,6 +537,13 @@ def build(plan, name, final, music=None):
                              capture_output=True).stdout
         a = np.frombuffer(raw, np.int16).reshape(-1, 2)[:n]
         if len(a) < n: a = np.concatenate([a, np.zeros((n - len(a), 2), np.int16)])
+        if s.get('mute'):   # mute=[(t0, t1)] en segundos del segmento: se calla la voz (fundidos de 60 ms)
+            g = np.ones(n, np.float32); fz = int(0.06 * SR)
+            for m0, m1 in s['mute']:
+                j0, j1 = int(m0 * SR), min(n, int(m1 * SR)); g[j0:j1] = 0
+                g[max(0, j0 - fz):j0] = np.minimum(g[max(0, j0 - fz):j0], np.linspace(1, 0, j0 - max(0, j0 - fz)))
+                g[j1:j1 + fz] = np.minimum(g[j1:j1 + fz], np.linspace(0, 1, len(g[j1:j1 + fz])))
+            a = (a * g[:, None]).astype(np.int16)
         chunks.append(a)
     wv = wave.open(f'{outdir}/voice.wav', 'wb'); wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR)
     wv.writeframes(np.concatenate(chunks).tobytes()); wv.close()

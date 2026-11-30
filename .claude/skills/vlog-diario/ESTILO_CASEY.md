@@ -55,8 +55,13 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   Si el celular sube el archivo vacío (`.mp3.download`, 0 bytes), pedirle que espere a que termine de bajar.
   **Cambio de música a mitad del video** (p. ej. un tarareo que se funde con la canción original): en el segmento
   donde arranca, `swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)` y `music='up'`; en el segmento donde
-  vuelve la música base, `swap_end=True`. Medir el tono del tarareo (chroma) y ajustar `shift` para que coincida. El
-  tramo previo del clip hablado va con `music='off'` para que el tarareo arranque solo.
+  vuelve la música base, `swap_end=True`. Forma que pidió el usuario: su primer tarareo suena solo; justo después la
+  canción entra fuerte (en un golpe del tema, en el pulso del tarareo) y SE CALLA su voz; cuando vuelve a hablar
+  suenan los dos y la canción sigue. Eso es un solo `talk(..., music='off', mute=[(t0, t1)],
+  swap=dict(src=CANCION, offset=<golpe del tema>, at=t0, fade=0.12, duck=0.35))`: `at` = segundo del segmento donde
+  entra, `mute` = tramo del segmento sin voz (la canción va a nivel 'up'), `duck` = volumen de la canción debajo de
+  la charla. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
+  antes de reexportar. Antes de entregar, comprobar por correlación que la canción está en la mezcla y en qué segundo.
   Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
   arpegio, acordes), sin séptimas, sin parciales inarmónicos, sin saturar la mezcla, y el eco es corto para no
