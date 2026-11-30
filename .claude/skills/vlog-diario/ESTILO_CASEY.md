@@ -53,6 +53,11 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   `music_from_track.py CANCION.mp3 SALIDA.wav SEGUNDOS 112`: lo estira apenas al BPM entero, lo pone en fase con el
   pulso y lo repite empalmando cada 4 compases; normalizar a `music_hiphop.wav` y renderizar con `VLOG_BPM=112`.
   Si el celular sube el archivo vacío (`.mp3.download`, 0 bytes), pedirle que espere a que termine de bajar.
+  **Mapa animado de un traslado** (pedido del usuario: "un barquito moviéndose y marcando una línea, luego un bus..."):
+  `scripts/map_route.py RUTA.json mapa.mp4` (costas de `global-land-mask`; tramos ferry/bus/longtail/plane/van con su
+  ícono, lugares que aparecen al llegar, zoom entre vistas; ver el docstring). Va como superposición `full` mientras
+  cuenta el viaje: `jump(..., overlays=[('full', t0, t1, dict(kind='clip', src=MAPA, i=0, mode='fill', rot=None,
+  grade=False, push=0.0))])` con la duración del mapa = t1 - t0. Mandarle un preview del mapa antes del video.
   **Cambio de música a mitad del video** (p. ej. un tarareo que se funde con la canción original): en el segmento
   donde arranca, `swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)` y `music='up'`; en el segmento donde
   vuelve la música base, `swap_end=True`. Forma que pidió el usuario: su primer tarareo suena solo; justo después la

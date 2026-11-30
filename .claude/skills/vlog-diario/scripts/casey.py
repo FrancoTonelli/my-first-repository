@@ -86,15 +86,18 @@ def jump(p, i, o, gap=1.0, pad=0.25, min_len=0.5, **kw):
     for a, b in rng:
         if merged and a - merged[-1][1] < 0.25: merged[-1] = (merged[-1][0], b)
         else: merged.append((a, b))
-    first = True; segs = []
+    first = True; segs = []; used = {}   # used[n] = segundos ya mostrados de la superposición n en pedazos anteriores
     for a, b in merged:
         if b - a < min_len: continue
         s = talk(p, a, b, **{k: v for k, v in kw.items() if k not in ('title', 'labels', 'caps', 'overlays')})
         s['caps'] = [c for c in kw.get('caps', []) if c[1] > a and c[0] < b]
-        s['overlays'] = [ov for ov in kw.get('overlays', []) if ov[1] < b and ov[2] > a]
-        s['overlays'] = [(k, max(a, t0), min(b, t1),
-                          dict(md, i=md['i'] + max(0.0, a - t0)) if md['kind'] == 'clip' else md)
-                         for k, t0, t1, md in s['overlays']]   # si la superposición sigue en el pedazo siguiente, la toma continúa
+        s['overlays'] = []
+        for n, (k, t0, t1, md) in enumerate(kw.get('overlays', [])):
+            if not (t0 < b and t1 > a): continue
+            # si la superposición sigue en el pedazo siguiente, la toma continúa donde quedó (sin saltar los silencios cortados)
+            s['overlays'].append((k, max(a, t0), min(b, t1),
+                                  dict(md, i=md['i'] + used.get(n, 0.0)) if md['kind'] == 'clip' else md))
+            used[n] = used.get(n, 0.0) + min(b, t1) - max(a, t0)
         s['labels'] = []
         segs.append(s)  # labels se asignan abajo
         s['title'] = kw.get('title') if first else None
@@ -314,7 +317,7 @@ def render_talk(out, s, tmpdir):
                 bg = photo_chain(1, d, 'bg', wi, wo, md.get('pan'), md['src'])
             else:
                 ins += ['-ss', f"{md['i']:.3f}", '-t', f'{d:.3f}', '-i', md['src']]
-                bg = vchain(1, md, d, 'bg', grade=True, push=0.04, whip_in=wi, whip_out=wo, kind='broll')
+                bg = vchain(1, md, d, 'bg', grade=md.get('grade', True), push=md.get('push', 0.04), whip_in=wi, whip_out=wo, kind='broll')
             if kind == 'full':
                 vf = bg.replace('[bg]', '[v]')
             else:  # pip: ellos en un recuadro arriba a la derecha
