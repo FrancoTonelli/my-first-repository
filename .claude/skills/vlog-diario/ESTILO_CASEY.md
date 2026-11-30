@@ -58,9 +58,10 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   vuelve la música base, `swap_end=True`. Forma que pidió el usuario: su primer tarareo suena solo; justo después la
   canción entra fuerte (en un golpe del tema, en el pulso del tarareo) y SE CALLA su voz; cuando vuelve a hablar
   suenan los dos y la canción sigue. Eso es un solo `talk(..., music='off', mute=[(t0, t1)],
-  swap=dict(src=CANCION, offset=<golpe del tema>, at=t0, fade=0.12, duck=0.35))`: `at` = segundo del segmento donde
-  entra, `mute` = tramo del segmento sin voz (la canción va a nivel 'up'), `duck` = volumen de la canción debajo de
-  la charla. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
+  swap=dict(src=CANCION, offset=<crescendo antes del golpe>, at=t0, fade=1.3, duck=0.35))`: `at` = segundo del
+  segmento donde entra, `mute=[(t0, t1, baja, sube)]` = tramos donde la música TAPA la voz (la voz baja en `baja` s
+  mientras la canción sube a nivel 'up'; nunca cortar de golpe: así lo pidió), `duck` = volumen de la canción
+  debajo de la charla. Tapar también los tarareos posteriores; dejar oír lo que dice. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
   antes de reexportar. Antes de entregar, comprobar por correlación que la canción está en la mezcla y en qué segundo.
   Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,

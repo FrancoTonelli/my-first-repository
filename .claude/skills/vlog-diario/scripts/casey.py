@@ -459,6 +459,15 @@ def snap_to_beat(s, nxt=None):
     s['overlays'] = [(k, t0, min(t1, s['o']), md) for k, t0, t1, md in s.get('overlays', []) if t0 < s['o']]
     return s
 
+def mute_gain(m, sr):
+    """Ganancia de la voz en un tramo mute=(t0, t1[, baja, sube]): baja de 1 a 0 en `baja` s desde t0 y vuelve a 1
+    en los últimos `sube` s antes de t1 (por defecto 0.06 s: corte limpio)."""
+    t0, t1 = m[0], m[1]; fin = m[2] if len(m) > 2 else 0.06; fout = m[3] if len(m) > 3 else 0.06
+    n = int((t1 - t0) * sr); g = np.zeros(n, np.float32)
+    a = min(n, int(fin * sr)); g[:a] = np.linspace(1, 0, a)
+    b = min(n - a, int(fout * sr)); g[n - b:] = np.maximum(g[n - b:], np.linspace(0, 1, b)) if b else g[n - b:]
+    return g
+
 def build(plan, name, final, music=None):
     plan = flat(plan)
     plan = [snap_to_beat(s, plan[n + 1] if n + 1 < len(plan) else None) for n, s in enumerate(plan)]
@@ -511,8 +520,9 @@ def build(plan, name, final, music=None):
             if duck is None or s['kind'] != 'talk': continue
             lo, hi = max(start, a0), min(start + d, a1)
             if hi > lo: env[int(lo * sr):int(hi * sr)] = duck
-        for m0, m1 in s.get('mute', []):   # voz callada: la música toma todo el sonido
-            env[int((start + m0) * sr):int((start + m1) * sr)] = FORCED['up']
+        for m in s.get('mute', []):   # voz tapada: la música sube hasta tomar todo el sonido (con las mismas rampas)
+            gv = mute_gain(m, sr); j0 = int((start + m[0]) * sr); seg = env[j0:j0 + len(gv)]
+            env[j0:j0 + len(seg)] = seg * gv[:len(seg)] + FORCED['up'] * (1 - gv[:len(seg)])
     k = int(0.25 * sr); env = np.convolve(env, np.ones(k) / k, mode='same')
     fo = int(3 * sr); end = int(total * sr); env[end - fo:end] *= np.linspace(1, 0, fo); env[end:] = 0
     mus = mus * env[:, None]
@@ -537,12 +547,11 @@ def build(plan, name, final, music=None):
                              capture_output=True).stdout
         a = np.frombuffer(raw, np.int16).reshape(-1, 2)[:n]
         if len(a) < n: a = np.concatenate([a, np.zeros((n - len(a), 2), np.int16)])
-        if s.get('mute'):   # mute=[(t0, t1)] en segundos del segmento: se calla la voz (fundidos de 60 ms)
-            g = np.ones(n, np.float32); fz = int(0.06 * SR)
-            for m0, m1 in s['mute']:
-                j0, j1 = int(m0 * SR), min(n, int(m1 * SR)); g[j0:j1] = 0
-                g[max(0, j0 - fz):j0] = np.minimum(g[max(0, j0 - fz):j0], np.linspace(1, 0, j0 - max(0, j0 - fz)))
-                g[j1:j1 + fz] = np.minimum(g[j1:j1 + fz], np.linspace(0, 1, len(g[j1:j1 + fz])))
+        if s.get('mute'):   # mute=[(t0, t1[, baja, sube])] en segundos del segmento: la voz se va tapando
+            g = np.ones(n, np.float32)
+            for m in s['mute']:
+                gv = mute_gain(m, SR); j0 = int(m[0] * SR); L = len(g[j0:j0 + len(gv)])
+                g[j0:j0 + L] = np.minimum(g[j0:j0 + L], gv[:L])
             a = (a * g[:, None]).astype(np.int16)
         chunks.append(a)
     wv = wave.open(f'{outdir}/voice.wav', 'wb'); wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR)
