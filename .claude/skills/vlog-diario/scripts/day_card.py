@@ -21,7 +21,8 @@ def ease(x):
     x = min(1.0, max(0.0, x)); return 1 - (1 - x) ** 3
 
 ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS),
-                       '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', OUT],
+                       '-i', '-', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest', '-c:v', 'libx264',
+                       '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'aac', OUT],   # con audio mudo: el motor lo espera
                       stdin=subprocess.PIPE)
 for n in range(N):
     t = n / FPS
