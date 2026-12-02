@@ -11,8 +11,10 @@ SPEC = {
   "context": [{"name": "Golfo de Tailandia", "lat": 9.3, "lon": 100.6, "views": ["wide"]}, ...],   # faint labels
   "legs": [{"mode": "ferry", "label": "Ferry · Koh Tao → Surat Thani", "view": "wide", "share": 0.3,
             "path": [[lat, lon], ...]}, ...],
-  "hold": 0.12    # share of the time at the end with everything still
+  "hold": 0.12,   # share of the time at the end with everything still
+  "extra_land": [{"lat": 7.97, "lon": 98.807, "rx_km": 0.5, "ry_km": 0.4, "rot": 20}]   # islands the ~1 km grid misses
 }
+A leg with "done": true is already drawn when the clip starts (to show the trip so far, one clip per stop).
 Each leg starts with the camera moving to its view (if it changed). Places appear when the line reaches them."""
 import json, math, os, subprocess, sys
 import numpy as np
@@ -59,8 +61,9 @@ def ease_out_back(x):
 
 # ---- timeline: legs share the time; a view change eats the first 35% of its leg
 legs = spec['legs']; hold = spec.get('hold', 0.1)
-tot = sum(l['share'] for l in legs); t = 0.0
+tot = sum(l['share'] for l in legs if not l.get('done')) or 1.0; t = 0.0
 for l in legs:
+    if l.get('done'): l['t0'] = l['t1'] = -1.0; continue      # ya recorrido: dibujado desde el principio
     l['t0'] = t; l['t1'] = t + l['share'] / tot * (1 - hold); t = l['t1']
 views = spec['views']
 def camera(u):
@@ -124,6 +127,11 @@ def base_map(cam):
     L = ndimage.map_coordinates(land_s, [r, c], order=1, mode='nearest')
     Hh = ndimage.map_coordinates(halo_s, [r, c], order=1, mode='nearest')
     Sh = ndimage.map_coordinates(shade_s, [r, c], order=1, mode='nearest')
+    for e in spec.get('extra_land', []):     # islas chicas que la grilla de ~1 km no tiene: elipses suaves
+        dy = (lat - e['lat']) * 111.0; dx = (lon - e['lon']) * 111.0 * math.cos(math.radians(e['lat']))
+        a = math.radians(e.get('rot', 0)); u_ = dx * math.cos(a) + dy * math.sin(a); v_ = -dx * math.sin(a) + dy * math.cos(a)
+        v = np.exp(-((u_ / e['rx_km']) ** 2 + (v_ / e['ry_km']) ** 2) * 0.7).astype(np.float32)
+        L = np.maximum(L, v); Sh = np.maximum(Sh, v * 0.9); Hh = np.maximum(Hh, np.exp(-((u_ / (e['rx_km'] * 3)) ** 2 + (v_ / (e['ry_km'] * 3)) ** 2)).astype(np.float32) * 0.35)
     px_cell = k / 120.0                                   # pixels per grid cell
     edge = max(0.6, 1.2 / max(px_cell, 0.2))             # anti-aliased coast in value units
     a = np.clip((L - 0.5) / (edge * 0.12) + 0.5, 0, 1)[..., None]
@@ -263,7 +271,8 @@ def frame(n):
     return img.convert('RGB')
 
 ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS),
-                       '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', OUT],
+                       '-i', '-', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest', '-c:v', 'libx264',
+                       '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'aac', OUT],   # audio mudo: sirve también como b-roll
                       stdin=subprocess.PIPE)
 for n in range(N):
     ff.stdin.write(frame(n).tobytes())
