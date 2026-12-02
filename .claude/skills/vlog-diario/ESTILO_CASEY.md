@@ -53,6 +53,11 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   `music_from_track.py CANCION.mp3 SALIDA.wav SEGUNDOS 112`: lo estira apenas al BPM entero, lo pone en fase con el
   pulso y lo repite empalmando cada 4 compases; normalizar a `music_hiphop.wav` y renderizar con `VLOG_BPM=112`.
   Si el celular sube el archivo vacío (`.mp3.download`, 0 bytes), pedirle que espere a que termine de bajar.
+  **Varios días en un video** (pedido del usuario: "agregá una división entre días"): una placa por día con
+  `scripts/day_card.py media/cardNN.mp4 3.2143 'DÍA NN' 'Lugar · fecha'` (6 pulsos a 112 BPM; va en `media/` para que
+  el plan la encuentre) y en el plan `broll('cardNN', 0, 3.2143, grade=False, push=0, clean=False, max_beats=None,
+  music='up')`. Cada día con su música: en la placa del día siguiente `swap=dict(src=<música del día>, fade=0.6)`.
+  Sacar el cartel "Mañana · Día N" del día que ya sigue en el mismo video.
   **Mapa animado de un traslado** (pedido del usuario: "un barquito moviéndose y marcando una línea, luego un bus..."):
   `scripts/map_route.py RUTA.json mapa.mp4` (costas de `global-land-mask`; tramos ferry/bus/longtail/plane/van con su
   ícono, lugares que aparecen al llegar, zoom entre vistas; ver el docstring). Va como superposición `full` mientras

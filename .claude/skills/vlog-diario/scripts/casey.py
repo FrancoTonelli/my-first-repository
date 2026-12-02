@@ -334,7 +334,7 @@ def render_talk(out, s, tmpdir):
 
 def render_broll(out, s):
     d = s['d']; srcdur = d * s['speed']
-    vf = vchain(0, s, d, grade=True, push=s['push'] if s['speed'] == 1 else 0, speed=s['speed'],
+    vf = vchain(0, s, d, grade=s.get('grade', True), push=s['push'] if s['speed'] == 1 else 0, speed=s['speed'],
                 whip_in=s['whip_in'], whip_out=s['whip_out'], kind='broll')
     ins = ['-ss', f"{s['i']:.3f}", '-t', f'{srcdur:.3f}', '-i', s['src']]
     if s['vo']:
