@@ -238,6 +238,8 @@ def vchain(idx, m, d, out='v', grade=False, push=0.0, speed=1.0, whip_in=False, 
         post.append(f"scale=w='trunc({CW}*(1+{push}*t/{d})/2)*2':h=-2:eval=frame,crop={CW}:{CH}")
     if grade:
         post.append('eq=contrast=1.12:saturation=1.07:gamma=0.97,unsharp=5:5:0.35')
+    if m.get('look'):   # filtro extra de color/encuadre (p. ej. igualar una toma al look de una película)
+        post.append(m['look'])
     if whip_in or whip_out:
         T = 0.2; S = WHIP_S
         xs = (f"(iw-ow)/2+{S}*(-{int(whip_in)}*max(0,({T}-t)/{T})+{int(whip_out)}*max(0,(t-{d - T:.3f})/{T}))")

@@ -58,6 +58,13 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   el plan la encuentre) y en el plan `broll('cardNN', 0, 3.2143, grade=False, push=0, clean=False, max_beats=None,
   music='up')`. Cada día con su música: en la placa del día siguiente `swap=dict(src=<música del día>, fade=0.6)`.
   Sacar el cartel "Mañana · Día N" del día que ya sigue en el mismo video.
+  **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
+  recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
+  `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
+  (`swap=dict(src=<wav desde el corte>, fade=0.03, fade_out=0.4)` + `swap_end` en el segmento siguiente), se pueden
+  intercalar planos de la película (`broll(..., grade=False, push=0)`), y sus tomas llevan `look=` con el color de la
+  película (transferencia de media/desvío por canal con `lutrgb` al 80 %, menos saturación, tinte verde azulado) y las
+  mismas franjas (`drawbox`). Avisar que película y canción tienen derechos (YouTube las reclama).
   **Mapa animado de un traslado** (pedido del usuario: "un barquito moviéndose y marcando una línea, luego un bus..."):
   `scripts/map_route.py RUTA.json mapa.mp4` (costas de `global-land-mask`; tramos ferry/bus/longtail/plane/van con su
   ícono, lugares que aparecen al llegar, zoom entre vistas; ver el docstring). Va como superposición `full` mientras
