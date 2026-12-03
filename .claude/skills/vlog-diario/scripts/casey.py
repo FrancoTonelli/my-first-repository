@@ -502,9 +502,10 @@ def build(plan, name, final, music=None):
     # Opcionales: at=s (entra a esos segundos del segmento, no al inicio) y duck=nivel (volumen de la canción debajo
     # de las charlas dentro del tramo; en los `mute` de un segmento, donde se calla la voz, suena a nivel 'up').
     swaps = []
-    for n0, (start, d, s) in enumerate(tl):
-        sw = s.get('swap')
+    for n0, (start0, d, s) in enumerate(tl):
+      for sw in (s.get('swap') if isinstance(s.get('swap'), list) else [s.get('swap')]):   # swap puede ser una lista
         if not sw: continue
+        start = start0
         end = next((st for st, dd, ss in tl[n0 + 1:] if ss.get('swap_end')), total)
         r = 2 ** (sw.get('shift', 0) / 12)
         af = (f"asetrate={int(sr * r)},aresample={sr},atempo={1 / r:.6f}," if sw.get('shift') else '') + \
@@ -512,6 +513,7 @@ def build(plan, name, final, music=None):
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(sw.get('offset', 0)), '-i', sw['src'], '-af', af,
                               '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True).stdout
         tr = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        if sw.get('dur'): tr = tr[:int(sw['dur'] * sr)]   # solo un pedacito de la canción (p. ej. sobre un tarareo)
         start = start + sw.get('at', 0.0)
         i0, i1 = int(start * sr), min(nT, int(end * sr)); L = min(i1 - i0, len(tr))
         swaps.append((start, start + L / sr, sw.get('duck')))

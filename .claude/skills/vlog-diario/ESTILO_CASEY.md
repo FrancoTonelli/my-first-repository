@@ -58,6 +58,9 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   el plan la encuentre) y en el plan `broll('cardNN', 0, 3.2143, grade=False, push=0, clean=False, max_beats=None,
   music='up')`. Cada día con su música: en la placa del día siguiente `swap=dict(src=<música del día>, fade=0.6)`.
   Sacar el cartel "Mañana · Día N" del día que ya sigue en el mismo video.
+  **Pedacitos de la canción sobre un tarareo** (pedido del usuario): `swap` acepta una lista; cada entrada con
+  `offset` (golpe del tema), `dur` (~2 s), `at` (inicio del tarareo, ubicado con espectrograma), `fade=0.08`,
+  `fade_out=0.6`, `duck=0.75`. Mandar preview de esa parte antes de reexportar.
   **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
   recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
   `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
