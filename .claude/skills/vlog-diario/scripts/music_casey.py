@@ -15,7 +15,8 @@ SR = 48000
 OUT, DUR, STYLE = sys.argv[1], float(sys.argv[2]), sys.argv[3]
 VAR = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 DEF_BPM = dict(boom=90, house=120, indie=110, funk=100)
-BPM = float(sys.argv[5]) if len(sys.argv) > 5 else DEF_BPM[STYLE]
+BPM = float(sys.argv[5]) if len(sys.argv) > 5 else (
+    [86, 92, 88, 94, 90][VAR % 5] if STYLE == 'boom' else DEF_BPM[STYLE])   # boom: el tempo también varía por día
 beat = 60 / BPM; bar = 4 * beat; s16 = beat / 4
 n = int(SR * (DUR + 4 * bar))
 rng = np.random.default_rng(1000 + VAR * 7 + len(STYLE))
@@ -171,6 +172,21 @@ def section(b):   # intro 4, A 16, B 16, puente 8, ... (ciclo de 44 compases des
     k = (b - 4) % 40
     return 'A' if k < 16 else 'B' if k < 32 else 'break'
 swing = 0.12 if STYLE in ('boom', 'funk') else 0.0
+# ---- variación por día dentro de un mismo estilo (pedido del usuario: la música tiene que ser SIEMPRE variada)
+vr = np.random.default_rng(4242 + VAR)
+def pick(xs): return xs[int(vr.integers(0, len(xs)))]
+BOOM = dict(
+    kick=pick([(0, 7, 10), (0, 8, 10), (0, 3, 10), (0, 6, 9, 11), (0, 10, 11), (0, 5, 8, 13)]),
+    ghost=pick([(), (7,), (15,), (7, 15), (11,)]),
+    hats=pick(['8', '16', 'off']),
+    keys=pick(['sustain', 'chop', 'arp', 'guitar']),
+    bass=pick(['root5', 'walk', 'octave', 'sync']),
+    lead=pick(['lead', 'rhodes', 'guitar', 'none']),
+    chord_bars=pick([1, 2]),
+)
+if STYLE == 'boom':
+    swing = pick([0.06, 0.10, 0.14, 0.18])
+    chord_bars = BOOM['chord_bars']
 def st(b, step):   # tiempo de una semicorchea con swing en las pares
     t = b * bar + step * s16
     return t + (s16 * swing if step % 2 == 1 else 0)
@@ -194,9 +210,12 @@ for b in range(bars):
                 if step in (4, 12) and full: add('drums', clap(), t)
                 if step % 2 == 1 and full: add('drums', hat(), t, -0.2, 0.7)
             elif STYLE == 'boom':
-                if step in (0, 7, 10) or (step == 15 and b % 2): add('drums', kick('boom'), t)
+                if step in BOOM['kick'] or (step == 15 and b % 2): add('drums', kick('boom'), t)
                 if step in (4, 12) and sec != 'intro': add('drums', snare('boom'), t)
-                if step % 2 == 0: add('drums', hat(), t, 0.2, 0.8 if step % 4 else 1.0)
+                if step in BOOM['ghost'] and full: add('drums', snare('boom'), t, 0, 0.3)
+                h = BOOM['hats']
+                if (h == '8' and step % 2 == 0) or h == '16' or (h == 'off' and step % 4 == 2):
+                    add('drums', hat(h == 'off'), t, 0.2, (0.8 if step % 4 else 1.0) * (0.7 if h == '16' and step % 2 else 1))
             elif STYLE == 'indie':
                 if step in (0, 6, 8) or (step == 14 and b % 4 == 3): add('drums', kick('indie'), t)
                 if step in (4, 12) and sec != 'intro': add('drums', snare('indie'), t); add('drums', clap(), t, 0, 0.6)
@@ -212,7 +231,9 @@ for b in range(bars):
         if STYLE == 'house':
             for step in (2, 6, 10, 14): add('bass', bass_note(r if step != 10 else r + 12, beat * 0.45, 'house'), st(b, step))
         elif STYLE == 'boom':
-            add('bass', bass_note(r, beat * 1.6, 'boom'), st(b, 0)); add('bass', bass_note(r + 7, beat * 0.9, 'boom'), st(b, 10))
+            bp_ = {'root5': ((0, 0, 1.6), (10, 7, 0.9)), 'walk': ((0, 0, 0.9), (4, 4 if q == 'M' else 3, 0.9), (8, 7, 0.9), (12, 12, 0.9)),
+                   'octave': ((0, 0, 1.4), (6, 12, 0.4), (8, 0, 0.9), (14, 12, 0.4)), 'sync': ((0, 0, 0.7), (3, 0, 0.5), (10, 7, 0.7), (13, 12, 0.5))}[BOOM['bass']]
+            for step, iv, ln in bp_: add('bass', bass_note(r + iv, beat * ln, 'boom'), st(b, step))
         elif STYLE == 'indie':
             for step in range(0, 16, 2): add('bass', bass_note(r + (12 if step in (6, 14) else 0), beat * 0.42, 'indie'), st(b, step))
         else:
@@ -223,9 +244,17 @@ for b in range(bars):
             for step in ((3, 6, 11) if b % 2 else (3, 8, 14)): add('keys', stab(v, beat * 0.6), st(b, step), 0.1)
         add('pad', padc(v, bar, 900 if sec == 'intro' else 1400), t0)
     elif STYLE == 'boom':
-        if b % chord_bars == 0:
+        km = BOOM['keys']
+        if km == 'sustain' and b % chord_bars == 0:
             for i_, m in enumerate(v): add('keys', rhodes(m, bar * chord_bars * 0.95), t0 + i_ * 0.012, (i_ - 1) * 0.3)
-        if sec == 'B': add('pad', padc(v, bar, 1000), t0, 0, 0.6)
+        elif km == 'chop':
+            for step in (0, 3, 6, 10):
+                for i_, m in enumerate(v): add('keys', rhodes(m, beat * 0.7), st(b, step) + i_ * 0.008, (i_ - 1) * 0.3)
+        elif km == 'arp':
+            for k_, step in enumerate(range(0, 16, 2)): add('keys', rhodes(v[[0, 1, 2, 1][k_ % 4]] + (12 if k_ % 8 == 4 else 0), beat * 0.9), st(b, step), 0.25 * (-1) ** k_)
+        else:
+            for step in (0, 2, 6, 8, 10, 14): add('keys', guitar(v[(step // 2) % 3], beat * 0.45), st(b, step), 0.3 * (1 if step % 4 else -1))
+        if sec == 'B' or km != 'sustain': add('pad', padc(v, bar, 1000), t0, 0, 0.4 if km != 'sustain' else 0.6)
     elif STYLE == 'indie':
         add('pad', padc(v, bar, 1600 if full else 1000), t0)
         if full:
@@ -238,9 +267,11 @@ for b in range(bars):
     # ---- melodía (solo en B, notas del acorde en C4–C5)
     if sec == 'B':
         tones = sorted(set([m + 12 * k for m in ch for k in range(-1, 3) if 60 <= m + 12 * k <= 74]))
-        for step, idx in MOTIF:
+        li = BOOM['lead'] if STYLE == 'boom' else 'lead'
+        for step, idx in (MOTIF if li != 'none' else []):
             m = tones[(idx + (b % 4)) % len(tones)]
-            add('lead', lead(m, s16 * 3.5), st(b, step), -0.15)
+            add('lead', {'lead': lambda: lead(m, s16 * 3.5), 'rhodes': lambda: rhodes(m, s16 * 4, 1.3),
+                         'guitar': lambda: guitar(m, s16 * 4) * 1.4}[li](), st(b, step), -0.15)
 
 # ---------------------------------------------------------------- mezcla (agudos controlados)
 GAIN = dict(drums=0.8, bass=0.62, keys=2.2, pad=1.7, lead=2.0)   # equilibrio: graves con peso, medios presentes
@@ -257,4 +288,5 @@ mix /= max(1e-6, np.max(np.abs(mix))) / 0.89
 fo = int(SR * 2); end = int(SR * DUR); mix = mix[:end]; mix[-fo:] *= np.linspace(1, 0, fo)[:, None]
 w = wave.open(OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
 w.writeframes((mix * 32767).astype(np.int16).tobytes()); w.close()
-print(f'{OUT}: estilo {STYLE}, variante {VAR}, {BPM:g} BPM -> renderizar con VLOG_BPM={BPM:g}')
+extra = f" · {BOOM} swing {swing}" if STYLE == 'boom' else ''
+print(f'{OUT}: estilo {STYLE}, variante {VAR}, {BPM:g} BPM -> renderizar con VLOG_BPM={BPM:g}{extra}')

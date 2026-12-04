@@ -89,7 +89,15 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   `music_chill.py` quedó con el centroide en ~2,4 kHz (punteos y campanitas). Usar `music_casey.py` (groove con peso,
   acordes en los medios, agudos filtrados, 4 estilos distintos: boom 90, house 120, indie 110, funk 100 BPM) y rotar
   estilo además de variante entre días. Mandarle una muestra antes de usar un estilo nuevo.
-  Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
+  **Estilo elegido por el usuario (04/12): boom-bap** → `music_casey.py SALIDA.wav SEGUNDOS boom <día>` (sin BPM:
+  el tempo sale de la variante, 86–94; renderizar con el `VLOG_BPM` que imprime).
+  **REGLA: la música tiene que ser SIEMPRE variada** (lo pidió explícito). Nunca repetir la misma pista ni una casi
+  igual entre días: usar como variante el número del día (cada variante cambia tonalidad, progresión, tempo, patrón de
+  bombo, hi-hats, swing, bajo, cómo suenan los acordes —sostenidos, cortados, arpegio o guitarra— y si hay melodía), y
+  antes de renderizar comparar la línea que imprime el script con la del día anterior (en el plan del día anterior):
+  si coinciden en más de dos de esos rasgos, probar con otra variante. Nada de agudos chillones (sin campanitas ni
+  punteos agudos). `music_chill.py` y los otros generadores viejos ya no se usan salvo que él lo pida.
+  Si el clip de un mapa o placa dura distinto al cambiar el tempo, re-renderizarlo a la duración en pulsos nuevos.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
   arpegio, acordes), sin séptimas, sin parciales inarmónicos, sin saturar la mezcla, y el eco es corto para no
   arrastrar el acorde anterior. Si se toca el generador, medir con un chroma por ventana de acorde que la energía
