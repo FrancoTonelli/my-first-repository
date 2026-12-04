@@ -25,11 +25,12 @@ def fetch_items(url):
         d = json.loads(m.group(2))
         try: title = d[3][1]
         except Exception: pass
-        for it in d[1]:
+        for it in (d[1] or []):   # álbum vacío (o todavía subiendo): d[1] viene en null
             items.append(dict(id=it[0], url=it[1][0], w=it[1][1], h=it[1][2], ts=it[2],
                               video='76647426' in json.dumps(it)))
     if not items:
-        sys.exit('No pude leer el álbum (¿el enlace sigue compartido? ¿el host está permitido en el entorno?)')
+        sys.exit(f'Álbum "{title}" sin elementos (¿vacío o todavía subiendo?). Si no tiene título: ¿el enlace sigue '
+                 'compartido? ¿el host está permitido en el entorno?')
     return title, items
 
 def local(ts, tz):

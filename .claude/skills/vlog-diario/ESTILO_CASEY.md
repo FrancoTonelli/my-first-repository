@@ -48,16 +48,72 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
 - **Fotos verticales en el lienzo horizontal**: si hay gente y lugar (el Buda arriba, ellos abajo), usar
   `photo(..., d=3.4, pan=(0.0, 0.7))`, que baja de arriba hacia las caras; ajustar el final para que las caras queden
   enteras. Nunca dejar la foto recortada al medio si las caras quedan afuera.
-- **Música: estilo de la referencia del usuario** (un tema de ~112 BPM en sol# menor: grave profundo, piano eléctrico
-  cálido, melodía sostenida, punteos, percusión suave). Usar `music_chill.py SALIDA.wav SEGUNDOS N 112` (N = número del
-  día cambia tonalidad, progresión, groove y melodía; N=0 queda en sol# menor como la referencia), normalizar a
-  `music_hiphop.wav` y renderizar con `VLOG_BPM=112`. Los hip-hop de 90 BPM le parecieron todos iguales y el funk de
-  `music_funk.py` (118 BPM) fue un paso intermedio. Analizar cualquier referencia nueva con librosa (tempo, tonalidad,
-  bandas, patrón de graves/agudos) antes de tocar el generador.
-- **Priorizar las tomas horizontales**: en el lienzo horizontal, un vertical (aunque vaya entero) se nota mucho. Usar
-  verticales solo para las charlas (que van todas) y para momentos que no tienen ninguna toma horizontal o que muestran
-  algo único (un primer plano, un detalle). Si el mismo momento está en horizontal, sacar el vertical. Contar los
-  segundos de cada orientación antes de renderizar: la mayor parte tiene que ser horizontal.
+- **Música: la canción que elige el usuario.** Ningún generador se acercó a lo que quería ("no está ni cerca"):
+  si pasa un tema (para el Día 7 fue "Adventurous", de Mellowdy, ~112 BPM), usarlo con
+  `music_from_track.py CANCION.mp3 SALIDA.wav SEGUNDOS 112`: lo estira apenas al BPM entero, lo pone en fase con el
+  pulso y lo repite empalmando cada 4 compases; normalizar a `music_hiphop.wav` y renderizar con `VLOG_BPM=112`.
+  Si el celular sube el archivo vacío (`.mp3.download`, 0 bytes), pedirle que espere a que termine de bajar.
+  **Varios días en un video** (pedido del usuario: "agregá una división entre días"): una placa por día con
+  `scripts/day_card.py media/cardNN.mp4 3.2143 'DÍA NN' 'Lugar · fecha'` (6 pulsos a 112 BPM; va en `media/` para que
+  el plan la encuentre) y en el plan `broll('cardNN', 0, 3.2143, grade=False, push=0, clean=False, max_beats=None,
+  music='up')`. Cada día con su música: en la placa del día siguiente `swap=dict(src=<música del día>, fade=0.6)`.
+  Sacar el cartel "Mañana · Día N" del día que ya sigue en el mismo video.
+  **Pedacitos de la canción sobre un tarareo** (pedido del usuario): `swap` acepta una lista; cada entrada con
+  `offset` (golpe del tema), `dur` (~2 s), `at` (inicio del tarareo, ubicado con espectrograma), `fade=0.08`,
+  `fade_out=0.6`, `duck=0.75`. Mandar preview de esa parte antes de reexportar.
+  **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
+  recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
+  `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
+  (`swap=dict(src=<wav desde el corte>, fade=0.03, fade_out=0.4)` + `swap_end` en el segmento siguiente), se pueden
+  intercalar planos de la película (`broll(..., grade=False, push=0)`), y sus tomas llevan `look=` con el color de la
+  película (transferencia de media/desvío por canal con `lutrgb` al 80 %, menos saturación, tinte verde azulado) y las
+  mismas franjas (`drawbox`). Avisar que película y canción tienen derechos (YouTube las reclama).
+  **Mapa animado de un traslado** (pedido del usuario: "un barquito moviéndose y marcando una línea, luego un bus..."):
+  `scripts/map_route.py RUTA.json mapa.mp4` (costas de `global-land-mask`; tramos ferry/bus/longtail/plane/van con su
+  ícono, lugares que aparecen al llegar, zoom entre vistas; ver el docstring). Va como superposición `full` mientras
+  cuenta el viaje: `jump(..., overlays=[('full', t0, t1, dict(kind='clip', src=MAPA, i=0, mode='fill', rot=None,
+  grade=False, push=0.0))])` con la duración del mapa = t1 - t0. Mandarle un preview del mapa antes del video.
+  **Cambio de música a mitad del video** (p. ej. un tarareo que se funde con la canción original): en el segmento
+  donde arranca, `swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)` y `music='up'`; en el segmento donde
+  vuelve la música base, `swap_end=True`. Forma que pidió el usuario: su primer tarareo suena solo; justo después la
+  canción entra fuerte (en un golpe del tema, en el pulso del tarareo) y SE CALLA su voz; cuando vuelve a hablar
+  suenan los dos y la canción sigue. Eso es un solo `talk(..., music='off', mute=[(t0, t1)],
+  swap=dict(src=CANCION, offset=<crescendo antes del golpe>, at=t0, fade=1.3, duck=0.35))`: `at` = segundo del
+  segmento donde entra, `mute=[(t0, t1, baja, sube)]` = tramos donde la música TAPA la voz (la voz baja en `baja` s
+  mientras la canción sube a nivel 'up'; nunca cortar de golpe: así lo pidió), `duck` = volumen de la canción
+  debajo de la charla, `fade_out` = fundido de salida (0.4 s = corte; la canción se corta donde termina la escena
+  a la que pertenece: poner `swap_end=True` en el segmento siguiente). Tapar también los tarareos posteriores; dejar
+  oír lo que dice. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
+  antes de reexportar. Antes de entregar, comprobar por correlación que la canción está en la mezcla y en qué segundo.
+  **Feedback (03/12): "siempre la misma música o muy parecida, con tonos muy agudos; nos alejamos del estilo Casey".**
+  `music_chill.py` quedó con el centroide en ~2,4 kHz (punteos y campanitas). Usar `music_casey.py` (groove con peso,
+  acordes en los medios, agudos filtrados, 4 estilos distintos: boom 90, house 120, indie 110, funk 100 BPM) y rotar
+  estilo además de variante entre días. Mandarle una muestra antes de usar un estilo nuevo.
+  **Estilo elegido por el usuario (04/12): boom-bap** → `music_casey.py SALIDA.wav SEGUNDOS boom <día>` (sin BPM:
+  el tempo sale de la variante, 86–94; renderizar con el `VLOG_BPM` que imprime).
+  **REGLA: la música tiene que ser SIEMPRE variada** (lo pidió explícito). Nunca repetir la misma pista ni una casi
+  igual entre días: usar como variante el número del día (cada variante cambia tonalidad, progresión, tempo, patrón de
+  bombo, hi-hats, swing, bajo, cómo suenan los acordes —sostenidos, cortados, arpegio o guitarra— y si hay melodía), y
+  antes de renderizar comparar la línea que imprime el script con la del día anterior (en el plan del día anterior):
+  si coinciden en más de dos de esos rasgos, probar con otra variante. Nada de agudos chillones (sin campanitas ni
+  punteos agudos). `music_chill.py` y los otros generadores viejos ya no se usan salvo que él lo pida.
+  Si el clip de un mapa o placa dura distinto al cambiar el tempo, re-renderizarlo a la duración en pulsos nuevos.
+  **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
+  arpegio, acordes), sin séptimas, sin parciales inarmónicos, sin saturar la mezcla, y el eco es corto para no
+  arrastrar el acorde anterior. Si se toca el generador, medir con un chroma por ventana de acorde que la energía
+  fuera del acorde no suba (sin batería: ~25 %, el resto son armónicos naturales).
+- **Nada de verticales con barras**: en el lienzo horizontal, TODOS los clips verticales se recortan a horizontal
+  (`mode='band', band_y=<0..1>`), eligiendo la altura a mano: sacar 5 alturas (0.2-0.8) en 2 momentos de la toma y
+  quedarse con la que muestra lo importante (caras, el animal, la comida). Si el sujeto se mueve mucho, partir el clip
+  con distinta altura por pedazo. **Nunca paneo en videos** (pedido del usuario): altura fija por pedazo. El paneo
+  (`band_y=(y0, y1)` en video está disponible pero NO usarlo; `photo(..., pan=(y0, y1))`) es solo para FOTOS
+  verticales que no entran recortadas. Fotos verticales: recortar a horizontal (`pan=(y, y)`, altura fija) si no se
+  pierde nada importante; si se pierde, paneo de arriba a abajo para que se vea toda. El paneo TERMINA en el encuadre
+  que importa (los dos de cuerpo entero, o cara + anillo), no en el borde de abajo: renderizar la foto sola y mirar el
+  cuadro inicial, el del medio y el final antes del render completo. El usuario marcó fotos donde "solo se ven las
+  cabezas". Video vertical muy angosto (p. ej. 816x1920): el recorte deja una franja con cabezas; si existe la misma
+  acción en horizontal, usar esa; si no, que vaya entero. Además, priorizar tomas horizontales: si el mismo momento está en horizontal, sacar
+  el vertical. (Las fotos verticales quedan enteras con fondo desenfocado o con `pan`.)
 - **Fotos: solo las que el usuario dejó en el álbum** (borra las que no le gustan; volver a listar antes de rehacer) y
   nunca con alguien con los ojos cerrados: recortar las caras (OpenCV Haar, `opencv-python-headless<5` en el venv) y
   mirarlas antes de elegir.

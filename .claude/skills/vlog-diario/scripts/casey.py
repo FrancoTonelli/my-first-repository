@@ -86,15 +86,18 @@ def jump(p, i, o, gap=1.0, pad=0.25, min_len=0.5, **kw):
     for a, b in rng:
         if merged and a - merged[-1][1] < 0.25: merged[-1] = (merged[-1][0], b)
         else: merged.append((a, b))
-    first = True; segs = []
+    first = True; segs = []; used = {}   # used[n] = segundos ya mostrados de la superposición n en pedazos anteriores
     for a, b in merged:
         if b - a < min_len: continue
         s = talk(p, a, b, **{k: v for k, v in kw.items() if k not in ('title', 'labels', 'caps', 'overlays')})
         s['caps'] = [c for c in kw.get('caps', []) if c[1] > a and c[0] < b]
-        s['overlays'] = [ov for ov in kw.get('overlays', []) if ov[1] < b and ov[2] > a]
-        s['overlays'] = [(k, max(a, t0), min(b, t1),
-                          dict(md, i=md['i'] + max(0.0, a - t0)) if md['kind'] == 'clip' else md)
-                         for k, t0, t1, md in s['overlays']]   # si la superposición sigue en el pedazo siguiente, la toma continúa
+        s['overlays'] = []
+        for n, (k, t0, t1, md) in enumerate(kw.get('overlays', [])):
+            if not (t0 < b and t1 > a): continue
+            # si la superposición sigue en el pedazo siguiente, la toma continúa donde quedó (sin saltar los silencios cortados)
+            s['overlays'].append((k, max(a, t0), min(b, t1),
+                                  dict(md, i=md['i'] + used.get(n, 0.0)) if md['kind'] == 'clip' else md))
+            used[n] = used.get(n, 0.0) + min(b, t1) - max(a, t0)
         s['labels'] = []
         segs.append(s)  # labels se asignan abajo
         s['title'] = kw.get('title') if first else None
@@ -235,6 +238,8 @@ def vchain(idx, m, d, out='v', grade=False, push=0.0, speed=1.0, whip_in=False, 
         post.append(f"scale=w='trunc({CW}*(1+{push}*t/{d})/2)*2':h=-2:eval=frame,crop={CW}:{CH}")
     if grade:
         post.append('eq=contrast=1.12:saturation=1.07:gamma=0.97,unsharp=5:5:0.35')
+    if m.get('look'):   # filtro extra de color/encuadre (p. ej. igualar una toma al look de una película)
+        post.append(m['look'])
     if whip_in or whip_out:
         T = 0.2; S = WHIP_S
         xs = (f"(iw-ow)/2+{S}*(-{int(whip_in)}*max(0,({T}-t)/{T})+{int(whip_out)}*max(0,(t-{d - T:.3f})/{T}))")
@@ -243,8 +248,13 @@ def vchain(idx, m, d, out='v', grade=False, push=0.0, speed=1.0, whip_in=False, 
     post = (',' + ','.join(post)) if post else ''
     if mode == 'fill':
         return f"[{idx}:v]{sp}{rot}scale={CW}:{CH}:force_original_aspect_ratio=increase,crop={CW}:{CH}{tm}{post},setsar=1,fps=30[{out}]"
-    if mode == 'band':  # franja horizontal del medio de una toma vertical
-        return f"[{idx}:v]{sp}{rot}crop=iw:iw*9/16:0:(ih-iw*9/16)*{by},scale={CW}:{CH}{tm}{post},setsar=1,fps=30[{out}]"
+    if mode == 'band':  # franja horizontal de una toma vertical; band_y=(y0, y1) hace un paneo de arriba a abajo
+        if isinstance(by, (tuple, list)):
+            y0, y1 = by
+            yexp = f"'(ih-oh)*({y0}+({y1}-{y0})*min(1,t/{d:.3f}))'"
+        else:
+            yexp = f"(ih-iw*9/16)*{by}"
+        return f"[{idx}:v]{sp}{rot}crop=iw:iw*9/16:0:{yexp},scale={CW}:{CH}{tm}{post},setsar=1,fps=30[{out}]"
     if mode == 'fitw':  # horizontal entero a lo ancho (un poco ampliado) sobre su propio fondo desenfocado
         return (f"[{idx}:v]{sp}{rot}scale={int(CW * 1.15) // 2 * 2}:-2{tm},split[a{out}][b{out}];"
                 f"[a{out}]scale={CW}:{CH}:force_original_aspect_ratio=increase,crop={CW}:{CH},gblur=sigma=45,eq=brightness=-0.1[bg{out}];"
@@ -260,9 +270,10 @@ def img_portrait(path):
     return int(r[1]) > int(r[0])
 
 def photo_chain(idx, d, out='v', whip_in=False, whip_out=False, pan=None, src=None):
-    """pan=(y0, y1): en vez del zoom lento, recorre la foto de arriba (0) a abajo (1) -- para fotos verticales en el
-    lienzo horizontal (o al revés), así entran el lugar y las caras (p. ej. el Buda arriba y ellos abajo)."""
-    if src and not VERTICAL and img_portrait(src):   # foto vertical: entera sobre su fondo desenfocado (sin recortar caras)
+    """pan=(y0, y1): recorta la foto a pantalla completa y la recorre de arriba (0) a abajo (1); pan=(y, y) es un
+    recorte fijo a esa altura. Para fotos verticales en el lienzo horizontal: recorte fijo si entra lo importante,
+    paneo si no. Sin pan, una foto vertical va entera sobre su fondo desenfocado."""
+    if src and not VERTICAL and img_portrait(src) and not pan:   # foto vertical sin pan: entera sobre fondo desenfocado
         c = (f"[{idx}:v]scale=-2:{CH},split[pa{out}][pb{out}];"
              f"[pa{out}]scale={CW}:{CH}:force_original_aspect_ratio=increase,crop={CW}:{CH},gblur=sigma=45,eq=brightness=-0.1[pbg{out}];"
              f"[pb{out}]scale=w='trunc(iw*(1+0.03*t/{d})/2)*2':h=-2:eval=frame[pfg{out}];"
@@ -308,7 +319,7 @@ def render_talk(out, s, tmpdir):
                 bg = photo_chain(1, d, 'bg', wi, wo, md.get('pan'), md['src'])
             else:
                 ins += ['-ss', f"{md['i']:.3f}", '-t', f'{d:.3f}', '-i', md['src']]
-                bg = vchain(1, md, d, 'bg', grade=True, push=0.04, whip_in=wi, whip_out=wo, kind='broll')
+                bg = vchain(1, md, d, 'bg', grade=md.get('grade', True), push=md.get('push', 0.04), whip_in=wi, whip_out=wo, kind='broll')
             if kind == 'full':
                 vf = bg.replace('[bg]', '[v]')
             else:  # pip: ellos en un recuadro arriba a la derecha
@@ -325,7 +336,7 @@ def render_talk(out, s, tmpdir):
 
 def render_broll(out, s):
     d = s['d']; srcdur = d * s['speed']
-    vf = vchain(0, s, d, grade=True, push=s['push'] if s['speed'] == 1 else 0, speed=s['speed'],
+    vf = vchain(0, s, d, grade=s.get('grade', True), push=s['push'] if s['speed'] == 1 else 0, speed=s['speed'],
                 whip_in=s['whip_in'], whip_out=s['whip_out'], kind='broll')
     ins = ['-ss', f"{s['i']:.3f}", '-t', f'{srcdur:.3f}', '-i', s['src']]
     if s['vo']:
@@ -453,6 +464,15 @@ def snap_to_beat(s, nxt=None):
     s['overlays'] = [(k, t0, min(t1, s['o']), md) for k, t0, t1, md in s.get('overlays', []) if t0 < s['o']]
     return s
 
+def mute_gain(m, sr):
+    """Ganancia de la voz en un tramo mute=(t0, t1[, baja, sube]): baja de 1 a 0 en `baja` s desde t0 y vuelve a 1
+    en los últimos `sube` s antes de t1 (por defecto 0.06 s: corte limpio)."""
+    t0, t1 = m[0], m[1]; fin = m[2] if len(m) > 2 else 0.06; fout = m[3] if len(m) > 3 else 0.06
+    n = int((t1 - t0) * sr); g = np.zeros(n, np.float32)
+    a = min(n, int(fin * sr)); g[:a] = np.linspace(1, 0, a)
+    b = min(n - a, int(fout * sr)); g[n - b:] = np.maximum(g[n - b:], np.linspace(0, 1, b)) if b else g[n - b:]
+    return g
+
 def build(plan, name, final, music=None):
     plan = flat(plan)
     plan = [snap_to_beat(s, plan[n + 1] if n + 1 < len(plan) else None) for n, s in enumerate(plan)]
@@ -475,9 +495,41 @@ def build(plan, name, final, music=None):
     nT = int(total * sr) + sr
     while len(src) < nT: src = np.concatenate([src, src])
     mus = src[:nT].copy(); env = np.zeros(nT, np.float32)
+    # Cambio de música a mitad del video: un segmento con swap=dict(src=CANCION, shift=semitonos, offset=s, fade=s)
+    # hace que desde su inicio entre esa canción (fundido de `fade` s sobre la música base) hasta el inicio del primer
+    # segmento posterior con swap_end=True (fundido de vuelta de 2 s). Útil p. ej. para que un tarareo se funda con la
+    # canción original. La canción se ajusta de tono (shift) sin cambiar el tempo y se normaliza como la base.
+    # Opcionales: at=s (entra a esos segundos del segmento, no al inicio) y duck=nivel (volumen de la canción debajo
+    # de las charlas dentro del tramo; en los `mute` de un segmento, donde se calla la voz, suena a nivel 'up').
+    swaps = []
+    for n0, (start0, d, s) in enumerate(tl):
+      for sw in (s.get('swap') if isinstance(s.get('swap'), list) else [s.get('swap')]):   # swap puede ser una lista
+        if not sw: continue
+        start = start0
+        end = next((st for st, dd, ss in tl[n0 + 1:] if ss.get('swap_end')), total)
+        r = 2 ** (sw.get('shift', 0) / 12)
+        af = (f"asetrate={int(sr * r)},aresample={sr},atempo={1 / r:.6f}," if sw.get('shift') else '') + \
+             "loudnorm=I=-15:TP=-1.5"
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(sw.get('offset', 0)), '-i', sw['src'], '-af', af,
+                              '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True).stdout
+        tr = np.frombuffer(raw, np.float32).reshape(-1, 2)
+        if sw.get('dur'): tr = tr[:int(sw['dur'] * sr)]   # solo un pedacito de la canción (p. ej. sobre un tarareo)
+        start = start + sw.get('at', 0.0)
+        i0, i1 = int(start * sr), min(nT, int(end * sr)); L = min(i1 - i0, len(tr))
+        swaps.append((start, start + L / sr, sw.get('duck')))
+        fi = max(1, int(sw.get('fade', 3) * sr)); fo = max(1, min(int(sw.get('fade_out', 2.0) * sr), L))
+        g = np.ones(L, np.float32); g[:min(fi, L)] = np.linspace(0, 1, min(fi, L)); g[L - fo:] *= np.linspace(1, 0, fo)
+        mus[i0:i0 + L] = mus[i0:i0 + L] * (1 - g)[:, None] + tr[:L] * g[:, None]
     for start, d, s in tl:
         k = s['kind'] + ('_vo' if s.get('vo') else '')
         env[int(start * sr):int((start + d) * sr) + 1] = FORCED.get(s.get('music'), LEVEL.get(k, 0.11))
+        for a0, a1, duck in swaps:   # dentro de una canción cambiada: debajo de la charla va a `duck`
+            if duck is None or s['kind'] != 'talk': continue
+            lo, hi = max(start, a0), min(start + d, a1)
+            if hi > lo: env[int(lo * sr):int(hi * sr)] = duck
+        for m in s.get('mute', []):   # voz tapada: la música sube hasta tomar todo el sonido (con las mismas rampas)
+            gv = mute_gain(m, sr); j0 = int((start + m[0]) * sr); seg = env[j0:j0 + len(gv)]
+            env[j0:j0 + len(seg)] = seg * gv[:len(seg)] + FORCED['up'] * (1 - gv[:len(seg)])
     k = int(0.25 * sr); env = np.convolve(env, np.ones(k) / k, mode='same')
     fo = int(3 * sr); end = int(total * sr); env[end - fo:end] *= np.linspace(1, 0, fo); env[end:] = 0
     mus = mus * env[:, None]
@@ -502,6 +554,12 @@ def build(plan, name, final, music=None):
                              capture_output=True).stdout
         a = np.frombuffer(raw, np.int16).reshape(-1, 2)[:n]
         if len(a) < n: a = np.concatenate([a, np.zeros((n - len(a), 2), np.int16)])
+        if s.get('mute'):   # mute=[(t0, t1[, baja, sube])] en segundos del segmento: la voz se va tapando
+            g = np.ones(n, np.float32)
+            for m in s['mute']:
+                gv = mute_gain(m, SR); j0 = int(m[0] * SR); L = len(g[j0:j0 + len(gv)])
+                g[j0:j0 + L] = np.minimum(g[j0:j0 + L], gv[:L])
+            a = (a * g[:, None]).astype(np.int16)
         chunks.append(a)
     wv = wave.open(f'{outdir}/voice.wav', 'wb'); wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR)
     wv.writeframes(np.concatenate(chunks).tobytes()); wv.close()
