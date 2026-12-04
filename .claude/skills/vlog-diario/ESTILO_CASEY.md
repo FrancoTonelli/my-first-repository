@@ -85,6 +85,10 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   a la que pertenece: poner `swap_end=True` en el segmento siguiente). Tapar también los tarareos posteriores; dejar
   oír lo que dice. Ubicar el tarareo con espectrograma (no con el texto de whisper) y ofrecer un preview corto de esa parte
   antes de reexportar. Antes de entregar, comprobar por correlación que la canción está en la mezcla y en qué segundo.
+  **Feedback (03/12): "siempre la misma música o muy parecida, con tonos muy agudos; nos alejamos del estilo Casey".**
+  `music_chill.py` quedó con el centroide en ~2,4 kHz (punteos y campanitas). Usar `music_casey.py` (groove con peso,
+  acordes en los medios, agudos filtrados, 4 estilos distintos: boom 90, house 120, indie 110, funk 100 BPM) y rotar
+  estilo además de variante entre días. Mandarle una muestra antes de usar un estilo nuevo.
   Sin canción del usuario, o si pide "la música hecha por vos": `music_chill.py SALIDA.wav SEGUNDOS <día> 112`.
   **Nada disonante** (pedido del usuario): todas las voces tocan solo notas de la tríada que suena (melodía, bajo,
   arpegio, acordes), sin séptimas, sin parciales inarmónicos, sin saturar la mezcla, y el eco es corto para no
