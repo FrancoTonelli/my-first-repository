@@ -61,6 +61,13 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   **Pedacitos de la canción sobre un tarareo** (pedido del usuario): `swap` acepta una lista; cada entrada con
   `offset` (golpe del tema), `dur` (~2 s), `at` (inicio del tarareo, ubicado con espectrograma), `fade=0.08`,
   `fade_out=0.6`, `duck=0.75`. Mandar preview de esa parte antes de reexportar.
+  **Tomas bajo el agua** (pedido del usuario, con su receta de Lightroom: 10.500 K + matiz magenta, exp. -0,4,
+  contraste +20, iluminaciones -40, sombras +40, blancos +20, negros -20, neblina +70, verde -20 sat/+25 lum, azul
+  +25 sat/+25 lum: "menos verde y más azul, el agua vuelve a ser mar"): `scripts/underwater_look.py` calcula para cada
+  clip el balance (baja el verde por debajo del azul, devuelve rojo), quita el velo por canal y aplica curva y mezcla.
+  En el plan: `b(key, i, o, grade=False, look=look(key, i, o))` con `from underwater_look import look`. Antes de
+  renderizar, revisar cuadro por cuadro cada clip submarino y quedarse solo con los segundos útiles (nítidos, con
+  peces o con ellos), cortes cortos al pulso.
   **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
   recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
   `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
