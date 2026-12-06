@@ -343,12 +343,16 @@ def render_broll(out, s):
         vsrc = f(s['vo'][0]); st = s['vo'][1]
         ins += ['-ss', f'{st:.3f}', '-t', f'{d:.3f}', '-i', vsrc]
         af = achain(1, d, 1.0, seg_bleeps(vsrc, st, st + d, st, st + d), (), 'a')
-    elif s['speed'] == 1:
+    elif s['speed'] == 1 and has_audio(s['src']):
         af = achain(0, d, s['amb'])
-    else:
+    else:   # acelerada o clip sin pista de audio (pasa con algunos videos del celular): silencio
         ins += ['-f', 'lavfi', '-t', f'{d:.3f}', '-i', 'anullsrc=r=48000:cl=stereo']; af = '[1:a]anull[a]'
     run(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', vf + ';' + af, '-map', '[v]', '-map', '[a]',
          *ENC, '-t', f'{d:.3f}', out])
+
+def has_audio(src):
+    return bool(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index',
+                                '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.strip())
 
 def render_photo(out, s):
     d = s['d']
