@@ -67,7 +67,11 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   clip el balance (baja el verde por debajo del azul, devuelve rojo), quita el velo por canal y aplica curva y mezcla.
   En el plan: `b(key, i, o, grade=False, look=look(key, i, o))` con `from underwater_look import look`. Antes de
   renderizar, revisar cuadro por cuadro cada clip submarino y quedarse solo con los segundos útiles (nítidos, con
-  peces o con ellos), cortes cortos al pulso.
+  peces o con ellos), cortes cortos al pulso. Para eso: `VLOG_WS=... python3 scripts/uw_scan.py --sheets <videos>`
+  hace una hoja por clip con 1 cuadro por segundo y el segundo escrito (los verticales sin aplastar) en
+  `$VLOG_WS/uwsheet/`; se apilan varias en una imagen y se leen con Read para anotar el tramo (i, o) de cada toma.
+  Sin `--sheets` además mide estabilidad por segundo, pero en 4K tarda ~1x tiempo real: usar solo si hace falta.
+  Las tomas que entran y salen del agua (mitad arriba, mitad abajo) van con el grade común, no con el look.
   **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
   recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
   `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
