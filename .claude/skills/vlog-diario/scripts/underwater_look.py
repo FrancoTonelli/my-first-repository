@@ -17,6 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vlog import f, is_hdr, TONEMAP
 
+VERSION = 'v4'                                            # cambiarla si cambia la fórmula (invalida el caché)
 CACHE = os.path.join(os.environ.get('VLOG_WS', '.'), 'underwater_looks.json')
 
 def _frames(src, a, b, n=6):
@@ -35,13 +36,16 @@ def compute(src, a, b):
     m = mid.mean(0)                                       # color medio de los tonos medios (R, G, B)
     # balance de blancos "10.500 K + matiz magenta": el verde baja hasta un poco por debajo del azul (agua de mar) y
     # el rojo sube hacia el promedio (lo que el agua se comió); limitado para no inventar colores
-    g_gain = np.clip((m[2] * 0.93) / max(m[1], 1e-3), 0.62, 1.0)
-    r_gain = np.clip((0.55 * (m[1] * g_gain + m[2]) / 2) / max(m[0], 1e-3), 1.0, 1.7)
+    g_gain = np.clip((m[2] * 0.93) / max(m[1], 1e-3), 0.72, 1.0)
+    r_gain = np.clip((0.55 * (m[1] * g_gain + m[2]) / 2) / max(m[0], 1e-3), 1.0, 1.3)
     gain = np.array([r_gain, g_gain, 1.0])
     corr = np.clip(px * gain, 0, 1)
     lo = np.percentile(corr, 1.0, axis=0)                 # piso de cada canal = el "velo" del agua
     hi = np.percentile(corr, 99.5, axis=0)
-    lo = np.clip(lo * 0.9, 0, 0.4)                        # neblina +70: sacar casi todo el velo
+    # neblina: sacar sólo la mitad del velo; sacarlo entero (piso de cada canal a 0) satura muchísimo (v1 quedó
+    # "fluorescente" según el usuario). El blanco sigue siendo por canal: es el que deja neutro el balance (un
+    # blanco común lo dejó salmón/rosado)
+    lo = np.clip(lo * 0.5, 0, 0.25)
     hi = np.clip(np.maximum(hi, lo + 0.3), 0.45, 1.0)
     mix = (f'colorchannelmixer=rr={gain[0]:.3f}:rg={0.08 * (gain[0] - 1):.3f}:gg={gain[1]:.3f}'
            f':gb={0.06 * (1 - gain[1]):.3f}:bb={gain[2]:.3f}')
@@ -50,15 +54,17 @@ def compute(src, a, b):
     # exposición -0,4 / contraste +20 / iluminaciones -40 / sombras +40 / blancos +20 / negros -20
     cur = "curves=master='0/0 0.05/0.03 0.22/0.25 0.50/0.47 0.78/0.72 0.93/0.92 1/1'"
     # quitar neblina: contraste local de radio grande
-    haze = 'unsharp=lx=13:ly=13:la=0.7:cx=5:cy=5:ca=0.0'
-    # mezcla de color: verde -20 sat / +25 lum; azul y cian +25 sat / +25 lum; corrimiento de cian hacia azul
-    hsl = ('huesaturation=colors=g:saturation=-0.25:intensity=0.10,'
-           'huesaturation=colors=c:hue=10:saturation=0.10:intensity=0.06,'
-           'huesaturation=colors=b:saturation=0.25:intensity=0.10')
-    return ','.join([mix, lev, cur, haze, hsl, 'eq=saturation=1.05'])
+    haze = 'unsharp=lx=13:ly=13:la=0.35:cx=5:cy=5:ca=0.0'
+    # mezcla de color: verde y cian MENOS saturados (el turquesa es lo que se ve fluorescente), azul apenas más,
+    # corrimiento de cian hacia azul; saturación general por debajo de 1 para que se vea natural
+    hsl = ('huesaturation=colors=y:saturation=-0.40:intensity=0.0,'      # el coral amarillo-verde "neón"
+           'huesaturation=colors=g:saturation=-0.45:intensity=0.04,'
+           'huesaturation=colors=c:hue=8:saturation=-0.20:intensity=0.03,'
+           'huesaturation=colors=b:saturation=0.05:intensity=0.05')
+    return ','.join([mix, lev, cur, haze, hsl, 'eq=saturation=0.82'])
 
 def look(key, a, b):
-    src = f(key); k = f'{os.path.basename(src)}|{a:.2f}|{b:.2f}'
+    src = f(key); k = f'{VERSION}|{os.path.basename(src)}|{a:.2f}|{b:.2f}'
     try: c = json.load(open(CACHE))
     except Exception: c = {}
     if k not in c:

@@ -72,6 +72,14 @@ Se usa cuando el usuario pide "estilo Casey", "estilo 2" o "como Casey Neistat".
   `$VLOG_WS/uwsheet/`; se apilan varias en una imagen y se leen con Read para anotar el tramo (i, o) de cada toma.
   Sin `--sheets` además mide estabilidad por segundo, pero en 4K tarda ~1x tiempo real: usar solo si hace falta.
   Las tomas que entran y salen del agua (mitad arriba, mitad abajo) van con el grade común, no con el look.
+  **El color tiene que quedar natural** (Día 20, v1 "demasiado saturados, como fluorescentes"): el look v4 saca solo
+  la mitad del velo, desatura el amarillo-verde del coral y el cian, y deja la saturación general en 0,82; el coral
+  se ve beige/tostado y el agua azul. Si se toca la fórmula, subir `VERSION` (invalida el caché) y mandar antes una
+  imagen antes/ahora de 3-4 tomas. Un blanco común a los tres canales lo dejó salmón/rosado: el blanco va por canal.
+  **Contenido**: sacar tomas donde alguien (sobre todo gente ajena) queda de cola frente a la cámara o solo se ven
+  piernas; si la persona es él o ella, elegir el tramo donde se ve de cuerpo entero y ubicar la franja (`band_y`) a
+  mano sobre el cuerpo (franja = 31,6 % del alto del vertical, arriba en (1-0,316)·band_y). En los montajes
+  submarinos priorizar acción (peces, cardúmenes, ellos nadando/tirándose) sobre coral estático.
   **Escena de película + su recreación** (pedido del usuario, Día 15): el clip de la película (grabación de pantalla:
   recortar barras con `cropdetect`, escalar a 1920 de ancho con franjas negras, cortar en el cambio de plano) va como
   `talk(..., music='off', bleep=False)` sin texto; sus tomas siguen con el audio de la película sin cortar
